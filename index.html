@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Head Tilt Bread Game</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3fbff;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      background: #0077cc;
+      color: white;
+      margin: 0;
+      padding: 15px;
+      font-size: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .instructions {
+      background: white;
+      border: 2px solid #0077cc;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 15px;
+      font-size: 16px;
+    }
+
+    .instructions b {
+      color: #0077cc;
+    }
+
+    .gameCard {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      border: 3px solid #0077cc;
+      margin-bottom: 15px;
+    }
+
+    #itemWord {
+      font-size: 34px;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+
+    #emoji {
+      font-size: 60px;
+      margin: 10px 0;
+    }
+
+    #feedback {
+      font-size: 26px;
+      font-weight: bold;
+      min-height: 40px;
+      margin-top: 10px;
+    }
+
+    #explanation {
+      font-size: 18px;
+      min-height: 40px;
+      margin-top: 10px;
+      color: #222;
+    }
+
+    .videoBox {
+      display: flex;
+      justify-content: center;
+      margin-top: 15px;
+    }
+
+    video {
+      width: 320px;
+      height: 240px;
+      border-radius: 15px;
+      border: 3px solid #0077cc;
+      background: black;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 16px;
+      color: #444;
+    }
+
+    .btn {
+      background: #00aa44;
+      color: white;
+      border: none;
+      padding: 12px 18px;
+      font-size: 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      margin: 5px;
+    }
+
+    .btn:hover {
+      background: #008833;
+    }
+
+    .btnStop {
+      background: #cc0000;
+    }
+
+    .btnStop:hover {
+      background: #990000;
+    }
+
+    .dashboard {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .cardSmall {
+      background: white;
+      padding: 10px 15px;
+      border-radius: 12px;
+      border: 2px solid #0077cc;
+      min-width: 140px;
+      font-size: 16px;
+    }
+
+    #tiltInfo {
+      font-weight: bold;
+      color: #0077cc;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🍞 Bread Tools Game (Head Tilt)</h1>
+
+  <div class="container">
+
+    <div class="instructions">
+      <p><b>Tilt LEFT</b> = Bread ingredients/tools (YES)</p>
+      <p><b>Tilt RIGHT</b> = NOT for bread making (NO)</p>
+      <p>Look at the camera. Tilt slowly. 😊</p>
+    </div>
+
+    <div class="dashboard">
+      <div class="cardSmall">⭐ Score: <span id="score">0</span></div>
+      <div class="cardSmall">📌 Item: <span id="count">1</span>/20</div>
+      <div class="cardSmall">🧠 Tilt: <span id="tiltInfo">Neutral</span></div>
+    </div>
+
+    <div class="gameCard">
+      <div id="emoji">❓</div>
+      <div id="itemWord">SOTONG</div>
+
+      <div id="feedback"></div>
+      <div id="explanation"></div>
+    </div>
+
+    <div>
+      <button class="btn" id="startBtn">📷 Start Camera</button>
+      <button class="btn btnStop" id="stopBtn">🛑 Stop Camera</button>
+      <button class="btn" id="nextBtn">➡️ Next Item</button>
+      <button class="btn" id="resetBtn">🔄 Reset</button>
+    </div>
+
+    <div class="videoBox">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+
+    <div class="status" id="statusText">
+      Camera is OFF. Please click "Start Camera".
+    </div>
+  </div>
+
+  <!-- MediaPipe Face Mesh -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    /**************************************************************
+     * GAME DATA
+     * LEFT = Bread ingredient/tool (YES)
+     * RIGHT = Not for bread (NO)
+     **************************************************************/
+    const items = [
+      { name: "SOTONG", correct: "RIGHT", emoji: "🦑", explain: "Squid is food, but not used to make bread." },
+      { name: "AIR FRYER", correct: "LEFT", emoji: "🍟", explain: "Air fryer is a tool. It can be used to cook bread." },
+      { name: "MIXER", correct: "LEFT", emoji: "🌀", explain: "Mixer helps mix dough for bread." },
+      { name: "GELAS", correct: "LEFT", emoji: "🥛", explain: "A glass can measure water or milk for bread." },
+      { name: "MANGKUK", correct: "LEFT", emoji: "🥣", explain: "A bowl is used to mix ingredients." },
+      { name: "TALAM", correct: "LEFT", emoji: "🍽️", explain: "A tray can hold bread dough or bread." },
+      { name: "KETUHAR", correct: "LEFT", emoji: "🔥", explain: "An oven is used to bake bread." },
+      { name: "KUALI", correct: "LEFT", emoji: "🍳", explain: "A pan can cook bread or toast." },
+      { name: "MEJA KERJA", correct: "LEFT", emoji: "🧑‍🍳", explain: "A work table is useful to prepare bread dough." },
+      { name: "KIPAS", correct: "RIGHT", emoji: "🌀", explain: "A fan is not a bread ingredient or tool." },
+      { name: "PADDLE", correct: "LEFT", emoji: "🥄", explain: "A paddle/spoon helps mix ingredients." },
+      { name: "TRAY", correct: "LEFT", emoji: "🍽️", explain: "A tray is used to place bread before baking." },
+      { name: "PENUTUP KEPALA", correct: "LEFT", emoji: "🧢", explain: "A head cover is important for hygiene in cooking." },
+      { name: "GARAM", correct: "LEFT", emoji: "🧂", explain: "Salt is used to improve bread taste." },
+      { name: "AJINAMOTO", correct: "RIGHT", emoji: "⚪", explain: "Ajinomoto is not usually used in bread making." },
+      { name: "SOS CILI", correct: "RIGHT", emoji: "🌶️", explain: "Chili sauce is not used to make bread." },
+      { name: "MARJERIN", correct: "LEFT", emoji: "🧈", explain: "Margarine is used in bread to make it soft." },
+      { name: "BIJAN", correct: "LEFT", emoji: "🌾", explain: "Sesame seeds can be used on bread." },
+      { name: "SERBUK CILI", correct: "RIGHT", emoji: "🌶️", explain: "Chili powder is not a common bread ingredient." },
+      { name: "REMPAH SUP", correct: "RIGHT", emoji: "🍲", explain: "Soup spices are not used to make bread." }
+    ];
+
+    /**************************************************************
+     * ELEMENTS
+     **************************************************************/
+    const video = document.getElementById("video");
+    const itemWordEl = document.getElementById("itemWord");
+    const emojiEl = document.getElementById("emoji");
+    const feedbackEl = document.getElementById("feedback");
+    const explanationEl = document.getElementById("explanation");
+    const statusText = document.getElementById("statusText");
+
+    const scoreEl = document.getElementById("score");
+    const countEl = document.getElementById("count");
+    const tiltInfoEl = document.getElementById("tiltInfo");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    /**************************************************************
+     * GAME VARIABLES
+     **************************************************************/
+    let currentIndex = 0;
+    let score = 0;
+    let answered = false; // prevent multiple scoring
+
+    /**************************************************************
+     * FACE MESH VARIABLES
+     **************************************************************/
+    let faceMesh = null;
+    let camera = null;
+
+    // tilt threshold (degrees)
+    const TILT_THRESHOLD = 12;
+
+    // cooldown to avoid repeated answers quickly
+    let cooldown = false;
+
+    /**************************************************************
+     * SHOW FIRST ITEM
+     **************************************************************/
+    updateItem();
+
+    function updateItem() {
+      const item = items[currentIndex];
+      itemWordEl.textContent = item.name;
+      emojiEl.textContent = item.emoji;
+
+      feedbackEl.textContent = "";
+      explanationEl.textContent = "";
+
+      countEl.textContent = (currentIndex + 1);
+      answered = false;
+      cooldown = false;
+    }
+
+    /**************************************************************
+     * BUTTON: NEXT ITEM
+     **************************************************************/
+    nextBtn.addEventListener("click", () => {
+      currentIndex++;
+      if (currentIndex >= items.length) {
+        feedbackEl.style.color = "blue";
+        feedbackEl.textContent = "🎉 Finished! Great job!";
+        explanationEl.textContent = "Your final score is " + score + ".";
+        currentIndex = items.length - 1;
+        return;
+      }
+      updateItem();
+    });
+
+    /**************************************************************
+     * BUTTON: RESET GAME
+     **************************************************************/
+    resetBtn.addEventListener("click", () => {
+      currentIndex = 0;
+      score = 0;
+      scoreEl.textContent = score;
+      updateItem();
+
+      feedbackEl.textContent = "";
+      explanationEl.textContent = "";
+    });
+
+    /**************************************************************
+     * START CAMERA + FACEMESH
+     **************************************************************/
+    startBtn.addEventListener("click", async () => {
+      statusText.textContent = "Starting camera...";
+
+      // Create FaceMesh object
+      faceMesh = new FaceMesh.FaceMesh({
+        locateFile: (file) => {
+          return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
+        }
+      });
+
+      // FaceMesh settings
+      faceMesh.setOptions({
+        maxNumFaces: 1,
+        refineLandmarks: true,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6
+      });
+
+      // When results are ready, process landmarks
+      faceMesh.onResults(onResults);
+
+      // Start camera using MediaPipe camera utils
+      camera = new Camera.Camera(video, {
+        onFrame: async () => {
+          await faceMesh.send({ image: video });
+        },
+        width: 320,
+        height: 240
+      });
+
+      camera.start();
+
+      statusText.textContent = "Camera is ON. Tilt your head LEFT or RIGHT.";
+    });
+
+    /**************************************************************
+     * STOP CAMERA
+     **************************************************************/
+    stopBtn.addEventListener("click", () => {
+      if (camera) {
+        camera.stop();
+        statusText.textContent = "Camera is OFF.";
+        tiltInfoEl.textContent = "Neutral";
+      }
+    });
+
+    /**************************************************************
+     * HEAD TILT DETECTION FUNCTION
+     * We use two eye points to calculate angle.
+     *
+     * Landmark indexes used:
+     *  - 33  = left eye outer corner
+     *  - 263 = right eye outer corner
+     **************************************************************/
+    function onResults(results) {
+      if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+        tiltInfoEl.textContent = "No Face";
+        return;
+      }
+
+      const landmarks = results.multiFaceLandmarks[0];
+
+      // Get eye corner points
+      const leftEye = landmarks[33];
+      const rightEye = landmarks[263];
+
+      // Calculate angle using slope formula
+      const dx = rightEye.x - leftEye.x;
+      const dy = rightEye.y - leftEye.y;
+
+      // atan2 gives angle in radians, convert to degrees
+      const angleRad = Math.atan2(dy, dx);
+      const angleDeg = angleRad * (180 / Math.PI);
+
+      // Determine tilt direction
+      let tiltDirection = "Neutral";
+
+      if (angleDeg > TILT_THRESHOLD) {
+        tiltDirection = "LEFT";
+      } else if (angleDeg < -TILT_THRESHOLD) {
+        tiltDirection = "RIGHT";
+      }
+
+      tiltInfoEl.textContent = tiltDirection;
+
+      // If already answered, do not answer again
+      if (answered || cooldown) return;
+
+      // Only answer when tilt is LEFT or RIGHT
+      if (tiltDirection === "LEFT" || tiltDirection === "RIGHT") {
+        checkAnswer(tiltDirection);
+
+        // cooldown prevents repeated detection quickly
+        cooldown = true;
+        setTimeout(() => {
+          cooldown = false;
+        }, 1500);
+      }
+    }
+
+    /**************************************************************
+     * CHECK ANSWER FUNCTION
+     **************************************************************/
+    function checkAnswer(userTilt) {
+      const item = items[currentIndex];
+
+      if (userTilt === item.correct) {
+        feedbackEl.style.color = "green";
+        feedbackEl.textContent = "✅ Correct!";
+        explanationEl.textContent = item.explain;
+
+        score += 1;
+        scoreEl.textContent = score;
+
+        answered = true;
+
+        // Auto next after 2 seconds
+        setTimeout(() => {
+          currentIndex++;
+          if (currentIndex >= items.length) {
+            feedbackEl.style.color = "blue";
+            feedbackEl.textContent = "🎉 Finished! Great job!";
+            explanationEl.textContent = "Your final score is " + score + ".";
+            currentIndex = items.length - 1;
+            return;
+          }
+          updateItem();
+        }, 2000);
+
+      } else {
+        feedbackEl.style.color = "red";
+        feedbackEl.textContent = "❌ Try Again!";
+        explanationEl.textContent =
+          "Hint: LEFT means bread tool/ingredient. RIGHT means not for bread.";
+
+        answered = false; // allow retry
+      }
+    }
+  </script>
+
+</body>
+</html>
